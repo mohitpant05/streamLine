@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>StreamLine Player</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: #0a0a0a;
+            color: #ffffff;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        .id-input-section {
+            background: #1a1a1a;
+            border-radius: 16px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            border: 1px solid #2a2a2a;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .id-input {
+            flex: 1;
+            background: #2a2a2a;
+            border: 1px solid #3a3a3a;
+            color: #fff;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .id-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .id-input::placeholder {
+            color: #666;
+        }
+
+        .load-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 0.75rem 2rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .load-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .player-wrapper {
+            display: none;
+            background: #1a1a1a;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid #2a2a2a;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .player-wrapper.active {
+            display: block;
+        }
+
+        .video-container {
+            position: relative;
+            background: #000;
+            aspect-ratio: 16/9;
+            width: 100%;
+        }
+
+        #videoPlayer {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .video-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.7) 0%, transparent 20%, transparent 80%, rgba(0,0,0,0.7) 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+
+        .video-container:hover .video-overlay {
+            opacity: 1;
+        }
+
+        .video-title {
+            position: absolute;
+            top: 1rem;
+            left: 1rem;
+            font-size: 1.25rem;
+            font-weight: 600;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .video-info {
+            padding: 1.5rem;
+            background: #1a1a1a;
+        }
+
+        .video-stats {
+            display: flex;
+            gap: 2rem;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+        }
+
+        .stat-label {
+            color: #888;
+            font-weight: 500;
+        }
+
+        .stat-value {
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .controls-section {
+            display: flex;
+            gap: 2rem;
+            align-items: center;
+            padding-top: 1rem;
+            border-top: 1px solid #2a2a2a;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .control-label {
+            font-size: 0.9rem;
+            color: #888;
+            font-weight: 500;
+        }
+
+        .resolution-select {
+            background: #2a2a2a;
+            color: #fff;
+            border: 1px solid #3a3a3a;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .resolution-select:hover {
+            border-color: #667eea;
+        }
+
+        .resolution-select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .buffer-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+        }
+
+        .buffer-bar {
+            width: 100px;
+            height: 6px;
+            background: #2a2a2a;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .buffer-fill {
+            height: 100%;
+            background: #667eea;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .error-message {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #fca5a5;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+            display: none;
+            text-align: center;
+        }
+
+        .error-message.active {
+            display: block;
+        }
+
+        .loading-spinner {
+            display: none;
+            width: 40px;
+            height: 40px;
+            border: 3px solid #444;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 2rem auto;
+        }
+
+        .loading-spinner.active {
+            display: block;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .metadata-section {
+            background: #2a2a2a;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-top: 1rem;
+        }
+
+        .metadata-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            color: #ccc;
+        }
+
+        .metadata-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+
+        .metadata-item {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .metadata-label {
+            font-size: 0.85rem;
+            color: #888;
+        }
+
+        .metadata-value {
+            font-size: 0.9rem;
+            color: #fff;
+            font-weight: 500;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+
+            .input-group {
+                flex-direction: column;
+            }
+
+            .load-button {
+                width: 100%;
+            }
+
+            .video-stats {
+                gap: 1rem;
+            }
+
+            .controls-section {
+                gap: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>StreamLine Player</h1>
+        </div>
+
+        <div class="id-input-section">
+            <div class="input-group">
+                <input 
+                    type="text" 
+                    class="id-input" 
+                    id="videoIdInput" 
+                    placeholder="Enter video ID (e.g., d8d466dd-679f-472f-bd16-1bef8e569e2c)"
+                    value=""
+                />
+                <button class="load-button" id="loadButton">Load Video</button>
+            </div>
+            <div class="error-message" id="errorMessage"></div>
+        </div>
+
+        <div class="loading-spinner" id="loadingSpinner"></div>
+
+        <div class="player-wrapper" id="playerWrapper">
+            <div class="video-container">
+                <video id="videoPlayer" controls></video>
+                <div class="video-overlay">
+                    <div class="video-title" id="videoTitle">Video Player</div>
+                </div>
+            </div>
+
+            <div class="video-info">
+                <div class="video-stats">
+                    <div class="stat-item">
+                        <span class="stat-label">Resolution:</span>
+                        <span class="stat-value" id="currentResolution">-</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Bitrate:</span>
+                        <span class="stat-value" id="currentBitrate">-</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">FPS:</span>
+                        <span class="stat-value" id="currentFps">-</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Codec:</span>
+                        <span class="stat-value" id="currentCodec">-</span>
+                    </div>
+                </div>
+
+                <div class="controls-section">
+                    <div class="control-group">
+                        <label class="control-label">Quality:</label>
+                        <select class="resolution-select" id="resolutionSelect">
+                            <option value="-1">Auto</option>
+                        </select>
+                    </div>
+
+                    <div class="buffer-indicator">
+                        <span class="control-label">Buffer:</span>
+                        <div class="buffer-bar">
+                            <div class="buffer-fill" id="bufferFill"></div>
+                        </div>
+                        <span id="bufferText">0 MB</span>
+                    </div>
+                </div>
+
+                <div class="metadata-section" id="metadataSection" style="display: none;">
+                    <div class="metadata-title">Video Information</div>
+                    <div class="metadata-grid" id="metadataGrid"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let hls = null;
+        let currentVideoId = null;
+
+        // DOM elements
+        const videoIdInput = document.getElementById('videoIdInput');
+        const loadButton = document.getElementById('loadButton');
+        const errorMessage = document.getElementById('errorMessage');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const playerWrapper = document.getElementById('playerWrapper');
+        const videoPlayer = document.getElementById('videoPlayer');
+        const videoTitle = document.getElementById('videoTitle');
+        const currentResolution = document.getElementById('currentResolution');
+        const currentBitrate = document.getElementById('currentBitrate');
+        const currentFps = document.getElementById('currentFps');
+        const currentCodec = document.getElementById('currentCodec');
+        const resolutionSelect = document.getElementById('resolutionSelect');
+        const bufferFill = document.getElementById('bufferFill');
+        const bufferText = document.getElementById('bufferText');
+        const metadataSection = document.getElementById('metadataSection');
+        const metadataGrid = document.getElementById('metadataGrid');
+
+        // Check URL parameters for video ID
+        const urlParams = new URLSearchParams(window.location.search);
+        const urlVideoId = urlParams.get('id');
+        if (urlVideoId) {
+            videoIdInput.value = urlVideoId;
+            loadVideo();
+        }
+
+        // Event listeners
+        loadButton.addEventListener('click', loadVideo);
+        videoIdInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                loadVideo();
+            }
+        });
+
+        async function loadVideo() {
+            const videoId = videoIdInput.value.trim();
+            if (!videoId) {
+                showError('Please enter a video ID');
+                return;
+            }
+
+            // Update URL
+            const newUrl = new URL(window.location);
+            newUrl.searchParams.set('id', videoId);
+            window.history.pushState({}, '', newUrl);
+
+            hideError();
+            loadingSpinner.classList.add('active');
+            playerWrapper.classList.remove('active');
+
+            try {
+                // Check if video exists
+                const statusResponse = await fetch(`http://localhost:3001/status/${videoId}`);
+                if (!statusResponse.ok) {
+                    throw new Error('Video not found');
+                }
+
+                const status = await statusResponse.json();
+                if (!status.ready) {
+                    throw new Error('Video is still processing');
+                }
+
+                // Load metadata
+                try {
+                    const metadataResponse = await fetch(`/api/video/${videoId}/metadata`);
+                    if (metadataResponse.ok) {
+                        const metadata = await metadataResponse.json();
+                        displayMetadata(metadata);
+                    }
+                } catch (err) {
+                    console.log('Metadata not available');
+                }
+
+                // Initialize player
+                currentVideoId = videoId;
+                videoTitle.textContent = status.filename || 'Video Player';
+                initializePlayer(status.url);
+
+                loadingSpinner.classList.remove('active');
+                playerWrapper.classList.add('active');
+
+            } catch (error) {
+                loadingSpinner.classList.remove('active');
+                showError(error.message);
+            }
+        }
+
+        function initializePlayer(url) {
+            if (Hls.isSupported()) {
+                if (hls) {
+                    hls.destroy();
+                }
+
+                // Configure HLS with 2MB buffer
+                hls = new Hls({
+                    debug: false,
+                    enableWorker: true,
+                    lowLatencyMode: false,
+                    maxBufferSize: 2 * 1024 * 1024, // 2MB buffer
+                    maxBufferLength: 30,
+                    maxMaxBufferLength: 600,
+                    backBufferLength: 90,
+                    frontBufferFlushThreshold: 6
+                });
+
+                hls.loadSource(url);
+                hls.attachMedia(videoPlayer);
+
+                hls.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
+                    // Clear and populate resolution options
+                    resolutionSelect.innerHTML = '<option value="-1">Auto</option>';
+                    
+                    data.levels.forEach((level, index) => {
+                        const option = document.createElement('option');
+                        option.value = index;
+                        option.textContent = `${level.height}p`;
+                        if (level.bitrate) {
+                            option.textContent += ` (${formatBitrate(level.bitrate)})`;
+                        }
+                        resolutionSelect.appendChild(option);
+                    });
+                });
+
+                hls.on(Hls.Events.LEVEL_SWITCHED, (event, data) => {
+                    const level = hls.levels[data.level];
+                    currentResolution.textContent = `${level.width}x${level.height}`;
+                    currentBitrate.textContent = formatBitrate(level.bitrate);
+                    
+                    if (level.videoCodec) {
+                        currentCodec.textContent = level.videoCodec.split('.')[0];
+                    }
+                    
+                    if (level.frameRate) {
+                        currentFps.textContent = Math.round(level.frameRate) + ' fps';
+                    }
+                });
+
+                hls.on(Hls.Events.FRAG_BUFFERED, () => {
+                    updateBufferStatus();
+                });
+
+                hls.on(Hls.Events.ERROR, (event, data) => {
+                    if (data.fatal) {
+                        switch (data.type) {
+                            case Hls.ErrorTypes.NETWORK_ERROR:
+                                showError('Network error occurred');
+                                break;
+                            case Hls.ErrorTypes.MEDIA_ERROR:
+                                showError('Media error occurred');
+                                hls.recoverMediaError();
+                                break;
+                            default:
+                                showError('An error occurred while loading the video');
+                                break;
+                        }
+                    }
+                });
+
+                resolutionSelect.addEventListener('change', (e) => {
+                    hls.currentLevel = parseInt(e.target.value);
+                });
+
+            } else if (videoPlayer.canPlayType('application/vnd.apple.mpegurl')) {
+                videoPlayer.src = url;
+            }
+        }
+
+        function updateBufferStatus() {
+            if (hls && hls.media) {
+                const buffered = hls.media.buffered;
+                if (buffered.length > 0) {
+                    const bufferedEnd = buffered.end(buffered.length - 1);
+                    const bufferedSeconds = bufferedEnd - hls.media.currentTime;
+                    
+                    // Estimate buffer size in MB (rough calculation)
+                    const currentLevel = hls.levels[hls.currentLevel];
+                    if (currentLevel) {
+                        const bitrate = currentLevel.bitrate || 1000000; // Default 1Mbps
+                        const bufferSizeMB = (bufferedSeconds * bitrate) / (8 * 1024 * 1024);
+                        
+                        // Update UI
+                        const bufferPercentage = Math.min((bufferSizeMB / 2) * 100, 100);
+                        bufferFill.style.width = bufferPercentage + '%';
+                        bufferText.textContent = bufferSizeMB.toFixed(1) + ' MB';
+                    }
+                }
+            }
+        }
+
+        function displayMetadata(metadata) {
+            metadataSection.style.display = 'block';
+            metadataGrid.innerHTML = '';
+
+            const items = [
+                { label: 'Duration', value: formatDuration(metadata.duration) },
+                { label: 'File Size', value: formatFileSize(metadata.size) },
+                { label: 'Resolution', value: `${metadata.width}x${metadata.height}` },
+                { label: 'Video Codec', value: metadata.videoCodec },
+                { label: 'Audio Codec', value: metadata.audioCodec },
+                { label: 'Format', value: metadata.format }
+            ];
+
+            items.forEach(item => {
+                if (item.value && item.value !== 'undefined') {
+                    const div = document.createElement('div');
+                    div.className = 'metadata-item';
+                    div.innerHTML = `
+                        <span class="metadata-label">${item.label}</span>
+                        <span class="metadata-value">${item.value}</span>
+                    `;
+                    metadataGrid.appendChild(div);
+                }
+            });
+        }
+
+        function formatBitrate(bitrate) {
+            if (!bitrate) return '-';
+            if (bitrate > 1000000) {
+                return (bitrate / 1000000).toFixed(1) + ' Mbps';
+            }
+            return (bitrate / 1000).toFixed(0) + ' Kbps';
+        }
+
+        function formatDuration(seconds) {
+            if (!seconds) return '-';
+            const hours = Math.floor(seconds / 3600);
+            const minutes = Math.floor((seconds % 3600) / 60);
+            const secs = Math.floor(seconds % 60);
+            
+            if (hours > 0) {
+                return `${hours}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            }
+            return `${minutes}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function formatFileSize(bytes) {
+            if (!bytes) return '-';
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(1024));
+            return parseFloat((bytes / Math.pow(1024, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.add('active');
+        }
+
+        function hideError() {
+            errorMessage.classList.remove('active');
+        }
+
+        // Update buffer status periodically
+        setInterval(() => {
+            if (videoPlayer && !videoPlayer.paused && hls) {
+                updateBufferStatus();
+            }
+        }, 500);
+    </script>
+</body>
+</html>

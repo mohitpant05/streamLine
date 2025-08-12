@@ -1,60 +1,802 @@
 <!doctype html>
-<html>
-  <head>
+<html lang="en">
+<head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Mini HLS Server - Upload & Play</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>StreamLine - Video Upload & Stream</title>
     <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-      body{font-family:system-ui,Arial;margin:24px}
-      #player{width:100%;max-width:900px}
-    </style>
-  </head>
-  <body>
-    <h2>Upload a video (mp4) — it will be transcoded to HLS</h2>
-    <input type="file" id="file" />
-    <button id="upload">Upload</button>
-    <p id="status"></p>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
 
-    <h3>Player</h3>
-    <video id="player" controls width="800"></video>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: #0a0a0a;
+            color: #ffffff;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            color: #888;
+            font-size: 1.1rem;
+        }
+
+        .upload-section {
+            background: #1a1a1a;
+            border-radius: 16px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            border: 1px solid #2a2a2a;
+        }
+
+        .upload-area {
+            border: 2px dashed #444;
+            border-radius: 12px;
+            padding: 3rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-area:hover {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: rgba(118, 75, 162, 0.1);
+        }
+
+        .upload-icon {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 1rem;
+            opacity: 0.6;
+        }
+
+        .upload-text {
+            font-size: 1.1rem;
+            color: #ccc;
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-subtext {
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .file-info {
+            background: #2a2a2a;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-top: 1rem;
+            display: none;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .file-info.active {
+            display: flex;
+        }
+
+        .file-icon {
+            width: 40px;
+            height: 40px;
+            background: #3a3a3a;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .file-details {
+            flex: 1;
+        }
+
+        .file-name {
+            font-weight: 500;
+            margin-bottom: 0.25rem;
+        }
+
+        .file-size {
+            font-size: 0.85rem;
+            color: #888;
+        }
+
+        .upload-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 0.75rem 2rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 1rem;
+            width: 100%;
+        }
+
+        .upload-button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .upload-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #2a2a2a;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 1rem;
+            display: none;
+        }
+
+        .progress-bar.active {
+            display: block;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .status-message {
+            margin-top: 1rem;
+            padding: 1rem;
+            border-radius: 8px;
+            display: none;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-message.active {
+            display: flex;
+        }
+
+        .status-message.info {
+            background: rgba(102, 126, 234, 0.1);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            color: #a5b4fc;
+        }
+
+        .status-message.success {
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            color: #86efac;
+        }
+
+        .status-message.error {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #fca5a5;
+        }
+
+        .player-section {
+            background: #1a1a1a;
+            border-radius: 16px;
+            padding: 2rem;
+            border: 1px solid #2a2a2a;
+            display: none;
+        }
+
+        .player-section.active {
+            display: block;
+        }
+
+        .player-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .player-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .video-container {
+            position: relative;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 1rem;
+        }
+
+        #videoPlayer {
+            width: 100%;
+            max-height: 600px;
+            display: block;
+        }
+
+        .controls-bar {
+            background: #2a2a2a;
+            padding: 1rem;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .control-label {
+            font-size: 0.9rem;
+            color: #888;
+            font-weight: 500;
+        }
+
+        .resolution-select {
+            background: #3a3a3a;
+            color: #fff;
+            border: 1px solid #444;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .resolution-select:hover {
+            border-color: #667eea;
+        }
+
+        .resolution-select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .video-stats {
+            display: flex;
+            gap: 2rem;
+            font-size: 0.85rem;
+            color: #888;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .stat-label {
+            font-weight: 500;
+        }
+
+        .stat-value {
+            color: #ccc;
+        }
+
+        .loading-spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #444;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .video-list {
+            background: #1a1a1a;
+            border-radius: 16px;
+            padding: 2rem;
+            margin-top: 2rem;
+            border: 1px solid #2a2a2a;
+            display: none;
+        }
+
+        .video-list.active {
+            display: block;
+        }
+
+        .video-list-header {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+        }
+
+        .video-item {
+            background: #2a2a2a;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .video-item:hover {
+            background: #3a3a3a;
+            transform: translateX(4px);
+        }
+
+        .video-item-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .video-thumbnail {
+            width: 60px;
+            height: 40px;
+            background: #444;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            color: #888;
+        }
+
+        .video-item-details {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .video-item-name {
+            font-weight: 500;
+            margin-bottom: 0.25rem;
+        }
+
+        .video-item-meta {
+            font-size: 0.85rem;
+            color: #888;
+        }
+
+        .play-button {
+            background: rgba(102, 126, 234, 0.2);
+            color: #a5b4fc;
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .play-button:hover {
+            background: rgba(102, 126, 234, 0.3);
+            border-color: rgba(102, 126, 234, 0.5);
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .controls-bar {
+                gap: 1rem;
+            }
+
+            .video-stats {
+                flex-direction: column;
+                gap: 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>StreamLine</h1>
+            <p>Upload, convert, and stream videos in multiple resolutions</p>
+        </div>
+
+        <div class="upload-section">
+            <div class="upload-area" id="uploadArea">
+                <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <div class="upload-text">Drop your video here or click to browse</div>
+                <div class="upload-subtext">Supports MP4, MOV, AVI, MKV (Max 2GB)</div>
+                <input type="file" id="fileInput" accept="video/*" />
+            </div>
+
+            <div class="file-info" id="fileInfo">
+                <div class="file-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                </div>
+                <div class="file-details">
+                    <div class="file-name" id="fileName"></div>
+                    <div class="file-size" id="fileSize"></div>
+                </div>
+            </div>
+
+            <button class="upload-button" id="uploadButton" disabled>Upload Video</button>
+
+            <div class="progress-bar" id="progressBar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+
+            <div class="status-message" id="statusMessage">
+                <span id="statusText"></span>
+            </div>
+        </div>
+
+        <div class="player-section" id="playerSection">
+            <div class="player-header">
+                <h2 class="player-title">Video Player</h2>
+            </div>
+
+            <div class="video-container">
+                <video id="videoPlayer" controls></video>
+            </div>
+
+            <div class="controls-bar">
+                <div class="control-group">
+                    <label class="control-label">Resolution:</label>
+                    <select class="resolution-select" id="resolutionSelect">
+                        <option value="-1">Auto</option>
+                    </select>
+                </div>
+
+                <div class="video-stats">
+                    <div class="stat-item">
+                        <span class="stat-label">Current:</span>
+                        <span class="stat-value" id="currentResolution">-</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Bitrate:</span>
+                        <span class="stat-value" id="currentBitrate">-</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Buffer:</span>
+                        <span class="stat-value" id="bufferStatus">-</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="video-list" id="videoList">
+            <h3 class="video-list-header">Recent Videos</h3>
+            <div id="videoListContent"></div>
+        </div>
+    </div>
 
     <script>
-      const uploadBtn = document.getElementById('upload');
-      const fileInput = document.getElementById('file');
-      const status = document.getElementById('status');
-      const player = document.getElementById('player');
+        // Global variables
+        let hls = null;
+        let currentVideoId = null;
+        let uploadedVideos = JSON.parse(localStorage.getItem('uploadedVideos') || '[]');
 
-      uploadBtn.onclick = async () => {
-        if (!fileInput.files.length) return alert('pick a file');
-        const f = fileInput.files[0];
-        const fd = new FormData();
-        fd.append('file', f, f.name);
-        status.innerText = 'Uploading...';
+        // DOM elements
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const fileSize = document.getElementById('fileSize');
+        const uploadButton = document.getElementById('uploadButton');
+        const progressBar = document.getElementById('progressBar');
+        const progressFill = document.getElementById('progressFill');
+        const statusMessage = document.getElementById('statusMessage');
+        const statusText = document.getElementById('statusText');
+        const playerSection = document.getElementById('playerSection');
+        const videoPlayer = document.getElementById('videoPlayer');
+        const resolutionSelect = document.getElementById('resolutionSelect');
+        const currentResolution = document.getElementById('currentResolution');
+        const currentBitrate = document.getElementById('currentBitrate');
+        const bufferStatus = document.getElementById('bufferStatus');
+        const videoList = document.getElementById('videoList');
+        const videoListContent = document.getElementById('videoListContent');
 
-        const resp = await fetch('http://localhost:3000/upload', { method: 'POST', body: fd });
-        const j = await resp.json();
-        status.innerText = 'Queued. id=' + j.id;
+        // File upload handling
+        uploadArea.addEventListener('click', () => fileInput.click());
 
-        // poll status
-        const id = j.id;
-        const poll = setInterval(async () => {
-          const s = await (await fetch('/status/' + id)).json();
-          status.innerText = 'ready=' + s.ready;
-          if (s.ready) {
-            clearInterval(poll);
-            status.innerText = 'Ready! playing ' + s.url;
-            const url = s.url;
-            if (Hls.isSupported()) {
-              const hls = new Hls();
-              hls.loadSource(url);
-              hls.attachMedia(player);
-            } else if (player.canPlayType('application/vnd.apple.mpegurl')) {
-              player.src = url;
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0 && files[0].type.startsWith('video/')) {
+                fileInput.files = files;
+                handleFileSelect();
             }
-          }
-        }, 2000);
-      };
+        });
+
+        fileInput.addEventListener('change', handleFileSelect);
+
+        function handleFileSelect() {
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            fileName.textContent = file.name;
+            fileSize.textContent = formatFileSize(file.size);
+            fileInfo.classList.add('active');
+            uploadButton.disabled = false;
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Upload functionality
+        uploadButton.addEventListener('click', async () => {
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            uploadButton.disabled = true;
+            progressBar.classList.add('active');
+            showStatus('info', 'Uploading video...');
+
+            try {
+                const xhr = new XMLHttpRequest();
+
+                xhr.upload.addEventListener('progress', (e) => {
+                    if (e.lengthComputable) {
+                        const percentComplete = (e.loaded / e.total) * 100;
+                        progressFill.style.width = percentComplete + '%';
+                    }
+                });
+
+                xhr.addEventListener('load', async () => {
+                    if (xhr.status === 200) {
+                        const response = JSON.parse(xhr.responseText);
+                        showStatus('info', 'Processing video... This may take a few minutes.');
+                        progressFill.style.width = '100%';
+                        
+                        // Start polling for status
+                        pollTranscodingStatus(response.id, file.name);
+                    } else {
+                        throw new Error('Upload failed');
+                    }
+                });
+
+                xhr.addEventListener('error', () => {
+                    showStatus('error', 'Upload failed. Please try again.');
+                    resetUpload();
+                });
+
+                xhr.open('POST', 'http://localhost:3001/upload');
+                xhr.send(formData);
+
+            } catch (error) {
+                showStatus('error', 'An error occurred. Please try again.');
+                resetUpload();
+            }
+        });
+
+        async function pollTranscodingStatus(videoId, videoName) {
+            const pollInterval = setInterval(async () => {
+                try {
+                    const response = await fetch(`/status/${videoId}`);
+                    const status = await response.json();
+
+                    if (status.ready) {
+                        clearInterval(pollInterval);
+                        showStatus('success', 'Video ready! Starting playback...');
+                        
+                        // Save to local storage
+                        const videoData = {
+                            id: videoId,
+                            name: videoName,
+                            url: status.url,
+                            timestamp: new Date().toISOString()
+                        };
+                        uploadedVideos.unshift(videoData);
+                        localStorage.setItem('uploadedVideos', JSON.stringify(uploadedVideos));
+                        
+                        // Play video
+                        setTimeout(() => {
+                            playVideo(videoId, status.url);
+                            resetUpload();
+                            updateVideoList();
+                        }, 1000);
+                    }
+                } catch (error) {
+                    clearInterval(pollInterval);
+                    showStatus('error', 'Failed to check status. Please refresh the page.');
+                }
+            }, 2000);
+        }
+
+        function showStatus(type, message) {
+            statusMessage.className = `status-message active ${type}`;
+            statusText.textContent = message;
+        }
+
+        function resetUpload() {
+            fileInput.value = '';
+            fileInfo.classList.remove('active');
+            uploadButton.disabled = true;
+            progressBar.classList.remove('active');
+            progressFill.style.width = '0%';
+            setTimeout(() => {
+                statusMessage.classList.remove('active');
+            }, 5000);
+        }
+
+        // Video player functionality
+        function playVideo(videoId, url) {
+            currentVideoId = videoId;
+            playerSection.classList.add('active');
+            
+            if (Hls.isSupported()) {
+                if (hls) {
+                    hls.destroy();
+                }
+                
+                hls = new Hls({
+                    debug: false,
+                    enableWorker: true,
+                    lowLatencyMode: false,
+                });
+                
+                hls.loadSource(url);
+                hls.attachMedia(videoPlayer);
+                
+                hls.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
+                    // Clear and populate resolution options
+                    resolutionSelect.innerHTML = '<option value="-1">Auto</option>';
+                    
+                    data.levels.forEach((level, index) => {
+                        const option = document.createElement('option');
+                        option.value = index;
+                        option.textContent = `${level.height}p`;
+                        resolutionSelect.appendChild(option);
+                    });
+                    
+                    videoPlayer.play();
+                });
+                
+                hls.on(Hls.Events.LEVEL_SWITCHED, (event, data) => {
+                    const level = hls.levels[data.level];
+                    currentResolution.textContent = `${level.height}p`;
+                    currentBitrate.textContent = formatBitrate(level.bitrate);
+                });
+                
+                hls.on(Hls.Events.FRAG_BUFFERED, () => {
+                    updateBufferStatus();
+                });
+                
+                resolutionSelect.addEventListener('change', (e) => {
+                    hls.currentLevel = parseInt(e.target.value);
+                });
+                
+            } else if (videoPlayer.canPlayType('application/vnd.apple.mpegurl')) {
+                videoPlayer.src = url;
+                videoPlayer.play();
+            }
+        }
+
+        function formatBitrate(bitrate) {
+            if (bitrate > 1000000) {
+                return (bitrate / 1000000).toFixed(1) + ' Mbps';
+            }
+            return (bitrate / 1000).toFixed(0) + ' Kbps';
+        }
+
+        function updateBufferStatus() {
+            if (videoPlayer.buffered.length > 0) {
+                const bufferedEnd = videoPlayer.buffered.end(videoPlayer.buffered.length - 1);
+                const bufferedSeconds = bufferedEnd - videoPlayer.currentTime;
+                bufferStatus.textContent = bufferedSeconds.toFixed(1) + 's';
+            }
+        }
+
+        // Video list functionality
+        function updateVideoList() {
+            if (uploadedVideos.length === 0) {
+                videoList.classList.remove('active');
+                return;
+            }
+            
+            videoList.classList.add('active');
+            videoListContent.innerHTML = '';
+            
+            uploadedVideos.forEach(video => {
+                const videoItem = document.createElement('div');
+                videoItem.className = 'video-item';
+                videoItem.innerHTML = `
+                    <div class="video-item-info">
+                        <div class="video-thumbnail">VIDEO</div>
+                        <div class="video-item-details">
+                            <div class="video-item-name">${video.name}</div>
+                            <div class="video-item-meta">${formatDate(video.timestamp)}</div>
+                        </div>
+                    </div>
+                    <button class="play-button" onclick="playVideo('${video.id}', '${video.url}')">Play</button>
+                `;
+                videoListContent.appendChild(videoItem);
+            });
+        }
+
+        function formatDate(timestamp) {
+            const date = new Date(timestamp);
+            const now = new Date();
+            const diff = now - date;
+            
+            if (diff < 60000) return 'Just now';
+            if (diff < 3600000) return Math.floor(diff / 60000) + ' minutes ago';
+            if (diff < 86400000) return Math.floor(diff / 3600000) + ' hours ago';
+            return date.toLocaleDateString();
+        }
+
+        // Initialize
+        updateVideoList();
+
+        // Update buffer status periodically
+        setInterval(() => {
+            if (videoPlayer && !videoPlayer.paused) {
+                updateBufferStatus();
+            }
+        }, 1000);
     </script>
-  </body>
+</body>
 </html>
